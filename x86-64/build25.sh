@@ -237,6 +237,38 @@ exit 0
 EOS
 chmod +x "$FILES_DIR/etc/uci-defaults/99-zongolia-theme"
 
+# --- 5) LAN 交互式设置 (仿 iStoreOS quickstart: 首次开机控制台输入 lansetup) ---
+mkdir -p "$FILES_DIR/usr/bin" "$FILES_DIR/etc/profile.d"
+cat > "$FILES_DIR/usr/bin/lansetup" <<'EOS'
+#!/bin/sh
+# 交互式设置 LAN IP/掩码/网关/DNS (仿 iStoreOS quickstart)
+echo "=== LAN 网络设置 (直接回车=保持现状) ==="
+CUR_IP=$(uci -q get network.lan.ipaddr || echo '')
+CUR_NM=$(uci -q get network.lan.netmask || echo '255.255.255.0')
+CUR_GW=$(uci -q get network.lan.gateway || echo '')
+CUR_DNS=$(uci -q get network.lan.dns || echo '')
+printf "IP 地址   [%s]: " "$CUR_IP"; read IP
+printf "子网掩码  [%s]: " "$CUR_NM"; read NM
+printf "网关      [%s]: " "$CUR_GW"; read GW
+printf "DNS       [%s]: " "$CUR_DNS"; read DNS
+IP=${IP:-$CUR_IP}; NM=${NM:-$CUR_NM}; GW=${GW:-$CUR_GW}; DNS=${DNS:-$CUR_DNS}
+case "$IP" in ''|*[!.0-9]*) echo "❌ IP 无效"; exit 1;; esac
+uci set network.lan.proto='static'
+uci set network.lan.ipaddr="$IP"
+uci set network.lan.netmask="$NM"
+[ -n "$GW" ] && uci set network.lan.gateway="$GW"
+[ -n "$DNS" ] && uci set network.lan.dns="$DNS"
+uci commit network
+echo "✅ 已保存: $IP/$NM 网关=$GW DNS=$DNS"
+echo "⚠️ 3 秒后重启网络, SSH 会断开, 请用新 IP 重连..."
+sleep 3
+/etc/init.d/network restart
+EOS
+chmod +x "$FILES_DIR/usr/bin/lansetup"
+cat > "$FILES_DIR/etc/profile.d/99-lansetup-tip.sh" <<'EOS'
+echo "💡 首次使用请运行: lansetup  设置 LAN 静态 IP/掩码/网关/DNS"
+EOS
+
 # 构建镜像
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Building image with the following packages:"
 echo "$PACKAGES"
