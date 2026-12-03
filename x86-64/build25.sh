@@ -114,6 +114,8 @@ PACKAGES="$PACKAGES luci-app-upnp luci-i18n-upnp-zh-cn"
 PACKAGES="$PACKAGES luci-app-mosdns luci-i18n-mosdns-zh-cn"
 PACKAGES="$PACKAGES luci-theme-kucat"
 PACKAGES="$PACKAGES luci-app-honk"
+# run 安装器 (wukongdaily/luci-app-run, 上传运行 .run/.sh/.apk 安装包, 纯LuCI应用无独立端口)
+PACKAGES="$PACKAGES luci-app-run"
 # python3 运行环境 (跑自动化脚本/探测用)
 PACKAGES="$PACKAGES python3 python3-pip"
 
@@ -144,6 +146,18 @@ if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-honk"; then
     for f in /home/build/immortalwrt/packages/*x86_64.apk; do
         [ -e "$f" ] && mv "$f" "${f/-x86_64.apk/.apk}" && echo "  重命名: $(basename ${f/-x86_64.apk/.apk})"
     done
+fi
+
+# ============= Zongolia 定制: run 安装器 (wukongdaily/luci-app-run 预编译 apk) =============
+if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-run"; then
+    echo "✅ 正在下载 luci-app-run apk..."
+    RUN_URL=$(curl -s https://api.github.com/repos/wukongdaily/luci-app-run/releases/latest \
+      | grep -o "https://[^\"]*luci-app-run-[0-9.]*-r[0-9]*\.apk" | head -n1)
+    if [ -n "$RUN_URL" ]; then
+        wget -q "$RUN_URL" -P /home/build/immortalwrt/packages/ && echo "  ↓ $(basename $RUN_URL)"
+    else
+        echo "⚠️ 未找到 luci-app-run apk 下载地址, 跳过"
+    fi
 fi
 
 # 构建镜像
