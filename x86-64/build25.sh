@@ -106,6 +106,43 @@ else
     echo "⚪️ 未选择 luci-app-ssr-plus"
 fi
 
+
+# ============= Zongolia 定制: kucat 主题 (sirpdboy SNAPSHOT 预编译 apk) =============
+if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-theme-kucat"; then
+    echo "✅ 正在下载 kucat 主题 apk..."
+    KUCAT_URL=$(curl -s https://api.github.com/repos/sirpdboy/luci-theme-kucat/releases/latest \
+      | grep -o "https://[^\"]*SNAPSHOT-x86_64.tar.gz" | head -n1)
+    if [ -n "$KUCAT_URL" ]; then
+        wget -qO /tmp/kucat.tgz "$KUCAT_URL"
+        tar xzf /tmp/kucat.tgz -C /tmp
+        find /tmp/packages_ci -name "*.apk" -exec cp {} /home/build/immortalwrt/packages/ \;
+        echo "✅ kucat apk 已加入 packages/"
+    else
+        echo "⚠️ 未找到 kucat SNAPSHOT 下载地址, 跳过"
+    fi
+fi
+
+# ============= Zongolia 定制: honk (kenzok8/openwrt-honk 稳定通道 apk, 需内核6.12) =============
+if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-honk"; then
+    echo "✅ 正在下载 honk 一体包 apk..."
+    REL_JSON=$(curl -s https://api.github.com/repos/kenzok8/openwrt-honk/releases \
+      | grep -B14 '"prerelease": false' \
+      | grep -o "https://[^\"]*\(honk\|luci-app-honk\)-[^\"]*x86_64.apk" | sort -u | head -2)
+    for u in $REL_JSON; do
+        wget -q "$u" -P /home/build/immortalwrt/packages/ && echo "  ↓ $(basename $u)"
+    done
+fi
+
+# ============= Zongolia 定制: ImmortalWrt 仓库内的直通包 =============
+PACKAGES="$PACKAGES luci-app-adguardhome luci-i18n-adguardhome-zh-cn"
+PACKAGES="$PACKAGES luci-app-appfilter luci-i18n-appfilter-zh-cn"
+PACKAGES="$PACKAGES luci-app-upnp luci-i18n-upnp-zh-cn"
+PACKAGES="$PACKAGES luci-app-mosdns luci-i18n-mosdns-zh-cn"
+PACKAGES="$PACKAGES luci-theme-kucat"
+PACKAGES="$PACKAGES luci-app-honk"
+# python3 运行环境 (跑自动化脚本/探测用)
+PACKAGES="$PACKAGES python3 python3-pip"
+
 # 构建镜像
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Building image with the following packages:"
 echo "$PACKAGES"
