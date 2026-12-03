@@ -160,6 +160,83 @@ if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-run"; then
     fi
 fi
 
+# ============= Zongolia 定制: 装机初始化套件 (2026-12-04 踩坑全记录) =============
+FILES_DIR="/home/build/immortalwrt/files"
+mkdir -p "$FILES_DIR/etc/uci-defaults" "$FILES_DIR/usr/share/honk/zashboard" "$FILES_DIR/etc/rc.local.d"
+
+# --- 1) honk 新版机制修复: include system.dae + initialized + clash api secret ---
+cat > "$FILES_DIR/etc/uci-defaults/99-zongolia-honk" <<'EOS'
+#!/bin/sh
+# 新版 honk (2026.11.30+) 必须: initialized=1 才肯启动
+uci -q set honk.main.enabled='1' || uci -q set honk.config.enabled='1'
+uci -q set honk.main.initialized='1'
+uci -q rename honk.config=main 2>/dev/null
+[ -n "$(uci -q get honk.main.clash_api_secret)" ] || uci set honk.main.clash_api_secret="honk$(head -c 4 /dev/urandom | md5sum | cut -c1-6)"
+uci -q set honk.main.clash_api_enabled='1'
+uci -q set honk.main.clash_api_port='9090'
+uci commit honk
+# config.dae 末尾必须有 include { system.dae }，否则 9527/9090 不监听
+CFG=/etc/honk/config.dae
+if [ -f "$CFG" ] && ! grep -q 'include {' "$CFG"; then
+    printf '\ninclude {\n    system.dae\n}\n' >> "$CFG"
+fi
+# system.dae 必须 0600，否则校验失败
+[ -f /etc/honk/system.dae ] && chmod 600 /etc/honk/system.dae
+# config.dae 里不能有 experimental.native_api（与 system.dae 重复，校验冲突）
+if [ -f "$CFG" ]; then
+    python3 - <<'PY' 2>/dev/null || sed -i '/native_api {/,/    }/d' "$CFG"
+import re
+p='/etc/honk/config.dae'
+t=open(p).read()
+t2=re.sub(r'    native_api \{.*?\n    \}\n', '', t, flags=re.S)
+open(p,'w').write(t2)
+PY
+fi
+exit 0
+EOS
+chmod +x "$FILES_DIR/etc/uci-defaults/99-zongolia-honk"
+
+# --- 2) zashboard 预装 (feed 里无此包, 手动部署) ---
+ZASH_URL=$(curl -s https://api.github.com/repos/Zephyruso/zashboard/releases/latest \
+  | grep -o "https://[^\"]*releases/download/[^\"]*/dist\.zip" | head -n1)
+if [ -n "$ZASH_URL" ] && wget -qO /tmp/zash.zip "$ZASH_URL"; then
+    apk add unzip >/dev/null 2>&1 || true
+    unzip -oq /tmp/zash.zip -d /tmp/zash_x 2>/dev/null
+    if [ -d /tmp/zash_x/dist ]; then cp -a /tmp/zash_x/dist/. "$FILES_DIR/usr/share/honk/zashboard/"; rm -rf /tmp/zash_x
+    else cp -a /tmp/zash_x/. "$FILES_DIR/usr/share/honk/zashboard/"; rm -rf /tmp/zash_x; fi
+    echo "✅ zashboard 已预装"
+else
+    echo "⚠️ zashboard 下载失败, 跳过"
+fi
+
+# --- 3) honk geodata 预置 (首次启动免下载, gh-proxy 偶发 TLS 切断; 路径=DAE_LOCATION_ASSET) ---
+GD_URL="https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release"
+mkdir -p "$FILES_DIR/usr/share/v2ray"
+wget -qO "$FILES_DIR/usr/share/v2ray/geosite.dat" "$GD_URL/geosite.dat" && echo "✅ geosite.dat 预置"
+wget -qO "$FILES_DIR/usr/share/v2ray/geoip.dat" "$GD_URL/geoip.dat" && echo "✅ geoip.dat 预置"
+
+# --- 4) docker data-root 修复 (overlay 上叠 overlay 必挂) ---
+cat > "$FILES_DIR/etc/uci-defaults/99-zongolia-docker" <<'EOS'
+#!/bin/sh
+uci -q set dockerd.globals.data_root='/mnt/docker'
+uci commit dockerd
+# rc.local 挂真实 f2fs (loop0=rootfs_data) 到 /mnt/docker
+if ! grep -q 'mount /dev/loop0 /mnt/docker' /etc/rc.local 2>/dev/null; then
+    sed -i 's/^exit 0/mount \/dev\/loop0 \/mnt\/docker 2>\/dev\/null\nexit 0/' /etc/rc.local
+fi
+exit 0
+EOS
+chmod +x "$FILES_DIR/etc/uci-defaults/99-zongolia-docker"
+
+# --- 5) 默认主题 argon (装机首开即熟悉外观) ---
+cat > "$FILES_DIR/etc/uci-defaults/99-zongolia-theme" <<'EOS'
+#!/bin/sh
+uci -q set luci.themes.mediaurlbase='/luci-static/argon'
+uci commit luci
+exit 0
+EOS
+chmod +x "$FILES_DIR/etc/uci-defaults/99-zongolia-theme"
+
 # 构建镜像
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Building image with the following packages:"
 echo "$PACKAGES"
