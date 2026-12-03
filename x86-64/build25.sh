@@ -135,9 +135,8 @@ fi
 # ============= Zongolia 定制: honk (kenzok8/openwrt-honk 稳定通道 apk, 需内核6.12) =============
 if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-honk"; then
     echo "✅ 正在下载 honk 一体包 apk..."
-    REL_JSON=$(curl -s https://api.github.com/repos/kenzok8/openwrt-honk/releases \
-      | grep -B14 '"prerelease": false' \
-      | grep -o "https://[^\"]*\(honk\|luci-app-honk\)-[^\"]*x86_64.apk" | sort -u | head -2)
+    REL_JSON=$(curl -s https://api.github.com/repos/kenzok8/openwrt-honk/releases/latest \
+      | grep -o "https://[^\"]*\(honk\|luci-app-honk\)-[^\"]*x86_64.apk" | sort -u)
     for u in $REL_JSON; do
         wget -q "$u" -P /home/build/immortalwrt/packages/ && echo "  ↓ $(basename $u)"
     done
