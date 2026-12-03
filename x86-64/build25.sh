@@ -140,6 +140,10 @@ if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-honk"; then
     for u in $REL_JSON; do
         wget -q "$u" -P /home/build/immortalwrt/packages/ && echo "  ↓ $(basename $u)"
     done
+    # apk 索引按文件名解析包名, 去掉 -x86_64 后缀避免 "package mentioned in index not found"
+    for f in /home/build/immortalwrt/packages/*x86_64.apk; do
+        [ -e "$f" ] && mv "$f" "${f/-x86_64.apk/.apk}" && echo "  重命名: $(basename ${f/-x86_64.apk/.apk})"
+    done
 fi
 
 # 构建镜像
