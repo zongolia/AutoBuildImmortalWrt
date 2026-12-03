@@ -107,6 +107,16 @@ else
 fi
 
 
+# ============= Zongolia 定制: ImmortalWrt 仓库内的直通包 =============
+PACKAGES="$PACKAGES luci-app-adguardhome"
+PACKAGES="$PACKAGES luci-app-appfilter luci-i18n-appfilter-zh-cn"
+PACKAGES="$PACKAGES luci-app-upnp luci-i18n-upnp-zh-cn"
+PACKAGES="$PACKAGES luci-app-mosdns luci-i18n-mosdns-zh-cn"
+PACKAGES="$PACKAGES luci-theme-kucat"
+PACKAGES="$PACKAGES luci-app-honk"
+# python3 运行环境 (跑自动化脚本/探测用)
+PACKAGES="$PACKAGES python3 python3-pip"
+
 # ============= Zongolia 定制: kucat 主题 (sirpdboy SNAPSHOT 预编译 apk) =============
 if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-theme-kucat"; then
     echo "✅ 正在下载 kucat 主题 apk..."
@@ -132,16 +142,6 @@ if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-honk"; then
         wget -q "$u" -P /home/build/immortalwrt/packages/ && echo "  ↓ $(basename $u)"
     done
 fi
-
-# ============= Zongolia 定制: ImmortalWrt 仓库内的直通包 =============
-PACKAGES="$PACKAGES luci-app-adguardhome luci-i18n-adguardhome-zh-cn"
-PACKAGES="$PACKAGES luci-app-appfilter luci-i18n-appfilter-zh-cn"
-PACKAGES="$PACKAGES luci-app-upnp luci-i18n-upnp-zh-cn"
-PACKAGES="$PACKAGES luci-app-mosdns luci-i18n-mosdns-zh-cn"
-PACKAGES="$PACKAGES luci-theme-kucat"
-PACKAGES="$PACKAGES luci-app-honk"
-# python3 运行环境 (跑自动化脚本/探测用)
-PACKAGES="$PACKAGES python3 python3-pip"
 
 # 构建镜像
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Building image with the following packages:"

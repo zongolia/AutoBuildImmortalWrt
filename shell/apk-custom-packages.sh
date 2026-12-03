@@ -193,4 +193,4 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-upnp luci-i18n-upnp-zh-cn"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-xlnetacc-zh-cn"
 
 # AdGuardHome (ImmortalWrt 仓库内, 带 LuCI 界面)
-CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-adguardhome luci-i18n-adguardhome-zh-cn"
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-adguardhome"
