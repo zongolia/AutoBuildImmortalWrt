@@ -1,4 +1,5 @@
 # [新手指导](https://github.com/wukongdaily/AutoBuildImmortalWrt/wiki) 👈🏻
+# [定制版更新日志](CHANGELOG.md) 📝（本 fork 的固件变更与已知坑）
 # ImmortalWrt-ImageBuilder
 
 **⚠️ 重要声明**
