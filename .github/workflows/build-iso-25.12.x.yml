@@ -168,3 +168,18 @@ jobs:
           files: |
             img-installer/output/custom-installer-x86_64.iso
           token: "${{ secrets.GITHUB_TOKEN }}"
+
+      - name: 🚀 上传固件 img.gz 到 Release (PVE/在线 dd 升级用)
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: "Firmware-x86-64-OTG"
+          name: "Firmware x86-64 (squashfs-combined-efi)"
+          body: |
+            ImmortalWrt 25.12 x86-64 固件 (squashfs-combined-efi.img.gz)
+            - 用途: PVE 虚拟机 dd 升级 / 在线刷写 (不是 ISO 装机盘)
+            - 构建: ${{ github.sha }} @ ${{ github.run_id }}
+            - 刷写: gunzip -c xxx.img.gz | dd of=/dev/vda bs=4M status=progress conv=fsync
+            - ⚠️ 先 sysupgrade -b 备份配置
+          files: |
+            ${{ github.workspace }}/**/*squashfs-combined-efi.img.gz
+          token: "${{ secrets.GITHUB_TOKEN }}"
