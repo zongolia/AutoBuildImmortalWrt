@@ -144,6 +144,12 @@ jobs:
         with:
           name: firmware-img
 
+      - name: 📌 固件固定到已知路径
+        run: |
+          mkdir -p ${{ github.workspace }}/release-assets
+          cp ${{ github.workspace }}/*squashfs-combined-efi.img.gz ${{ github.workspace }}/release-assets/
+          ls -la ${{ github.workspace }}/release-assets/
+
       - name: ⏬ 同步 img-installer 项目 准备制作ISO
         run: |
           git clone https://github.com/wukongdaily/img-installer.git
@@ -181,5 +187,5 @@ jobs:
             - 刷写: gunzip -c xxx.img.gz | dd of=/dev/vda bs=4M status=progress conv=fsync
             - ⚠️ 先 sysupgrade -b 备份配置
           files: |
-            ${{ github.workspace }}/**/*squashfs-combined-efi.img.gz
+            ${{ github.workspace }}/release-assets/*squashfs-combined-efi.img.gz
           token: "${{ secrets.GITHUB_TOKEN }}"
