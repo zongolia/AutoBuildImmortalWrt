@@ -169,7 +169,7 @@ mkdir -p "$FILES_DIR/etc/uci-defaults" "$FILES_DIR/usr/share/honk/zashboard" "$F
 # --- 1) honk 新版机制修复: include system.dae + initialized + clash api secret ---
 cat > "$FILES_DIR/etc/uci-defaults/99-zongolia-honk" <<'EOS'
 #!/bin/sh
-# 新版 honk (2026.11.30+) 必须: initialized=1 才肯启动
+# honk 机制修复: initialized=1 (不设这个 honk 拒绝启动)
 uci -q set honk.main.enabled='1' || uci -q set honk.config.enabled='1'
 uci -q set honk.main.initialized='1'
 uci -q rename honk.config=main 2>/dev/null
@@ -197,6 +197,10 @@ fi
 exit 0
 EOS
 chmod +x "$FILES_DIR/etc/uci-defaults/99-zongolia-honk"
+# honk 默认不启用 (旁路由202/207不需要; STUN/DDNS 会被 dae 劫持)。构建时 ENABLE_HONK=yes 则保持启用
+if [ "${ENABLE_HONK:-no}" != "yes" ]; then
+    sed -i "s/honk.main.enabled='1'/honk.main.enabled='0'/; s/honk.config.enabled='1'/honk.config.enabled='0'/" "$FILES_DIR/etc/uci-defaults/99-zongolia-honk"
+fi
 
 # --- 2) zashboard 预装 (feed 里无此包, 手动部署) ---
 ZASH_URL=$(curl -s https://api.github.com/repos/Zephyruso/zashboard/releases/latest \
