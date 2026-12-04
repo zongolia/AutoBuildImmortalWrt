@@ -116,6 +116,8 @@ PACKAGES="$PACKAGES luci-theme-kucat"
 PACKAGES="$PACKAGES luci-app-honk"
 # run 安装器 (wukongdaily/luci-app-run, 上传运行 .run/.sh/.apk 安装包, 纯LuCI应用无独立端口)
 PACKAGES="$PACKAGES luci-app-run"
+# KMS 激活服务
+PACKAGES="$PACKAGES vlmcsd"
 # python3 运行环境 (跑自动化脚本/探测用)
 PACKAGES="$PACKAGES python3 python3-pip"
 
@@ -267,6 +269,38 @@ EOS
 chmod +x "$FILES_DIR/usr/bin/lansetup"
 cat > "$FILES_DIR/etc/profile.d/99-lansetup-tip.sh" <<'EOS'
 echo "💡 首次使用请运行: lansetup  设置 LAN 静态 IP/掩码/网关/DNS"
+EOS
+
+# --- 6) lucky 大吉 (单二进制+procd init, 配置目录 /etc/lucky, 面板 16601) ---
+LUCKY_URL=$(curl -s https://api.github.com/repos/gdy666/lucky/releases/latest \
+  | grep -o "https://[^\"]*lucky_[0-9.]*_Linux_x86_64\.tar\.gz" | head -n1)
+if [ -n "$LUCKY_URL" ] && wget -qO /tmp/lucky.tgz "$LUCKY_URL"; then
+    tar -xzf /tmp/lucky.tgz -C /tmp/ && find /tmp -maxdepth 2 -name lucky -type f -exec cp {} "$FILES_DIR/usr/bin/lucky" \; && chmod +x "$FILES_DIR/usr/bin/lucky"
+    echo "✅ lucky 已预装 ($(du -h $FILES_DIR/usr/bin/lucky | cut -f1))"
+else
+    echo "⚠️ lucky 下载失败, 跳过"
+fi
+cat > "$FILES_DIR/etc/init.d/lucky" <<'EOS'
+#!/bin/sh /etc/rc.common
+USE_PROCD=1
+START=99
+STOP=15
+start_service() {
+    procd_open_instance
+    procd_set_param command /usr/bin/lucky -cd /etc/lucky
+    procd_set_param respawn 3600 5 0
+    procd_set_param stdout 1
+    procd_set_param stderr 1
+    procd_close_instance
+}
+EOS
+chmod +x "$FILES_DIR/etc/init.d/lucky"
+cat > "$FILES_DIR/etc/config/lucky" <<'EOS'
+config lucky 'lucky'
+	option logger '1'
+	option port '16601'
+	option configdir '/etc/lucky'
+	option enabled '1'
 EOS
 
 # 构建镜像
