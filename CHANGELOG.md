@@ -2,6 +2,9 @@
 
 基于 wukongdaily/AutoBuildImmortalWrt 定制。固件 = ImmortalWrt 25.12.x（浮动 tag，自动跟随最新点版本），发布于 **Firmware-x86-64-OTG** Release（ISO 安装器 + img.gz 直写镜像双格式）。装机后命令行输入 `ddd` 安装到磁盘，输入 `lansetup` 设置 LAN 地址（仿 iStoreOS quickstart）。
 
+## 2026-12-06（本次提交）
+- **固件集成 BBR 拥塞控制（长期要求）**：PACKAGES 新增 `kmod-tcp-bbr`；新增 uci-defaults 99-zongolia-bbr 写 /etc/sysctl.d/90-bbr.conf（default_qdisc=fq、tcp_congestion_control=bbr，cubic 保留在内核默认可用）。以后每版固件都必须带。
+
 ## 2026-12-05（7a3b656）
 - 预装 WireGuard：wireguard-tools + luci-proto-wireguard + rpcd-mod-wireguard，装好即可在 LuCI 网络→接口里添加 WireGuard
 

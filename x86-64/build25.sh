@@ -48,6 +48,7 @@ echo "$(date '+%Y-%m-%d %H:%M:%S') - 开始构建固件..."
 PACKAGES=""
 PACKAGES="$PACKAGES curl"
 PACKAGES="$PACKAGES wireguard-tools luci-proto-wireguard rpcd-mod-wireguard"
+PACKAGES="$PACKAGES kmod-tcp-bbr"
 PACKAGES="$PACKAGES luci-i18n-diskman-zh-cn"
 PACKAGES="$PACKAGES luci-i18n-firewall-zh-cn"
 PACKAGES="$PACKAGES luci-theme-argon"
@@ -243,6 +244,17 @@ uci commit luci
 exit 0
 EOS
 chmod +x "$FILES_DIR/etc/uci-defaults/99-zongolia-theme"
+
+# BBR 拥塞控制（长期要求：每版固件必带）
+cat > "$FILES_DIR/etc/uci-defaults/99-zongolia-bbr" <<'EOS'
+#!/bin/sh
+cat > /etc/sysctl.d/90-bbr.conf <<'SYSEOF'
+net.core.default_qdisc=fq
+net.ipv4.tcp_congestion_control=bbr
+net.ipv4.tcp_available_congestion_control=cubic reno bbr
+SYSEOF
+EOS
+chmod +x "$FILES_DIR/etc/uci-defaults/99-zongolia-bbr"
 
 # --- 5) LAN 交互式设置 (仿 iStoreOS quickstart: 首次开机控制台输入 lansetup) ---
 mkdir -p "$FILES_DIR/usr/bin" "$FILES_DIR/etc/profile.d"
