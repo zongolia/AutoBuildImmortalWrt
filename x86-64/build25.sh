@@ -152,7 +152,11 @@ if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-honk"; then
     done
 fi
 
-# ============= Zongolia 定制: run 安装器 (wukongdaily/luci-app-run 预编译 apk) =============
+# ============= Zongolia 定制: kmod-tcp-bbr（长期硬性要求，每版必带）=============
+# 拥塞控制 BBR：PACKAGES 已在上方加入 kmod-tcp-bbr；sysctl 默认启用见 FILES 段 99-zongolia-bbr。
+# cubic 为内核内置默认，保留；此处不重复追加。
+
+# ============= Zongolia 定制: luci-app-run 预编译 apk (wukongdaily) =============
 if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-run"; then
     echo "✅ 正在下载 luci-app-run apk..."
     RUN_URL=$(curl -s https://api.github.com/repos/wukongdaily/luci-app-run/releases/latest \
@@ -235,6 +239,39 @@ fi
 exit 0
 EOS
 chmod +x "$FILES_DIR/etc/uci-defaults/99-zongolia-docker"
+
+# --- 4.5) MaoFan 主题 (v1.2.0 三件套 ipk，官方 apk 固件的通用解包模式) ---
+# 官方 release 只有 .ipk，25.12 apk 固件上 install.sh 也是直接解包 data.tar.gz 到 /
+# 这里用 ImageBuilder FILES 机制做同样的事，绕过 apk/ipk 包管理器差异。
+MAOFAN_VER="1.2.0"
+MAOFAN_TAG="v${MAOFAN_VER}"
+MAOFAN_PKGS="maofan-data luci-app-maofan luci-theme-maofan"
+MAOFAN_OK=1
+mkdir -p /tmp/maofan-unpack
+for p in $MAOFAN_PKGS; do
+    PKG_FILE="${p}_${MAOFAN_VER}-r1_all.ipk"
+    PKG_URL="https://github.com/huladabang/luci-theme-maofan/releases/download/${MAOFAN_TAG}/${PKG_FILE}"
+    if wget -qO "/tmp/${PKG_FILE}" "$PKG_URL"; then
+        rm -rf /tmp/maofan-unpack/*
+        tar -xzf "/tmp/${PKG_FILE}" -C /tmp/maofan-unpack
+        if [ -f /tmp/maofan-unpack/data.tar.gz ]; then
+            tar -xzf /tmp/maofan-unpack/data.tar.gz -C "$FILES_DIR"
+            echo "✅ MaoFan ${p} 已解包进 FILES"
+        else
+            echo "⚠️ MaoFan ${p} 缺少 data.tar.gz, 跳过"
+            MAOFAN_OK=0
+        fi
+    else
+        echo "⚠️ MaoFan ${p} 下载失败, 跳过"
+        MAOFAN_OK=0
+    fi
+done
+# maofan-stun 零依赖二进制 (按架构选 x86_64；uci-defaults 只注册主题, 不改默认)
+if [ "$MAOFAN_OK" = "1" ] && [ -d "$FILES_DIR/usr/libexec" ]; then
+    STUN_URL="https://github.com/huladabang/luci-theme-maofan/releases/download/${MAOFAN_TAG}/maofan-stun-linux-amd64"
+    wget -qO "$FILES_DIR/usr/libexec/maofan-stun" "$STUN_URL" && chmod +x "$FILES_DIR/usr/libexec/maofan-stun" \
+        && echo "✅ maofan-stun (amd64) 已预置"
+fi
 
 # --- 5) 默认主题 argon (装机首开即熟悉外观) ---
 cat > "$FILES_DIR/etc/uci-defaults/99-zongolia-theme" <<'EOS'
