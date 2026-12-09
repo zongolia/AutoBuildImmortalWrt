@@ -3,7 +3,8 @@
 基于 wukongdaily/AutoBuildImmortalWrt 定制。固件 = ImmortalWrt 25.12.x（浮动 tag，自动跟随最新点版本），发布于 **Firmware-x86-64-OTG** Release（ISO 安装器 + img.gz 直写镜像双格式）。装机后命令行输入 `ddd` 安装到磁盘，输入 `lansetup` 设置 LAN 地址（仿 iStoreOS quickstart）。
 
 ## 2026-12-09（本次提交）
-- **预装 MaoFan 主题 v1.2.0（长期要求）**：官方 release 只有 .ipk（opkg 格式），25.12 apk 固件的官方 install.sh 也是直接解包 `data.tar.gz` 到根；改用 ImageBuilder FILES 机制做同样的解包（maofan-data + luci-app-maofan + luci-theme-maofan 三件套 + maofan-stun amd64 二进制），uci-defaults 只注册主题不切默认，argon 仍是默认主题、后台可切换 MaoFan
+- **默认主题改为 MaoFan**：99-zongolia-theme 显式写 `luci.main.mediaurlbase=/luci-static/maofan`（实测才是默认主题真正路径，之前写 `luci.themes.mediaurlbase` 从未生效、机器一直是 aurora）；argon 保留可切换
+- **预装 MaoFan 主题 v1.2.0（长期要求）**：官方 release 只有 .ipk（opkg 格式），25.12 apk 固件的官方 install.sh 也是直接解包 `data.tar.gz` 到根；改用 ImageBuilder FILES 机制做同样的解包（maofan-data + luci-app-maofan + luci-theme-maofan 三件套 + maofan-stun amd64 二进制），uci-defaults 只注册主题不切默认，本脚本 99-zongolia-theme 再把默认显式设为 MaoFan
 
 ## 2026-12-06（本次提交）
 - **固件集成 BBR 拥塞控制（长期要求）**：PACKAGES 新增 `kmod-tcp-bbr`；新增 uci-defaults 99-zongolia-bbr 写 /etc/sysctl.d/90-bbr.conf（default_qdisc=fq、tcp_congestion_control=bbr，cubic 保留在内核默认可用）。以后每版固件都必须带。

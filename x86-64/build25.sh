@@ -273,10 +273,14 @@ if [ "$MAOFAN_OK" = "1" ] && [ -d "$FILES_DIR/usr/libexec" ]; then
         && echo "✅ maofan-stun (amd64) 已预置"
 fi
 
-# --- 5) 默认主题 argon (装机首开即熟悉外观) ---
+# --- 5) 默认主题 MaoFan (装机首开即用 MaoFan；argon 保留可切换) ---
+# Maofan 的 30-luci-theme-maofan 只注册 luci.themes.Maofan=/luci-static/maofan，不切默认
+# 默认主题真正的位置是 config core main 的 luci.main.mediaurlbase（实测机器现值 aurora）
+# ucidefaults 按文件名序 30→99，本脚本后执行覆盖，确保首开即 MaoFan
 cat > "$FILES_DIR/etc/uci-defaults/99-zongolia-theme" <<'EOS'
 #!/bin/sh
-uci -q set luci.themes.mediaurlbase='/luci-static/argon'
+uci -q set luci.main.mediaurlbase='/luci-static/maofan'
+uci -q set luci.themes.mediaurlbase='/luci-static/maofan'
 uci commit luci
 exit 0
 EOS
