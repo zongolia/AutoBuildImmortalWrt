@@ -24,6 +24,22 @@ jobs:
         with:
           path: fork
 
+      - name: Enable ccache on the runner
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-main-${{ github.sha }}
+          restore-keys: |
+            ccache-main-
+
+      - name: Configure ccache
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ccache libelf-dev zstd
+          echo "CCACHE_DIR=$HOME/.ccache" >> $GITHUB_ENV
+          echo "CCACHE_MAXSIZE=3G" >> $GITHUB_ENV
+          ccache -s
+
       - name: Clone fanchmwrt source
         run: |
           git clone --depth 1 --branch "${{ inputs.fanchmwrt_ref }}" \
@@ -34,6 +50,9 @@ jobs:
           cd source
           cat ../fork/x86-64/imm25.config > .config
           cat ../fork/main-router/main-router.config.append >> .config
+          make defconfig
+          # 让 ccache 生效：OpenWrt 只认 CONFIG_CCACHE
+          echo "CONFIG_CCACHE=y" >> .config
           make defconfig
           echo "=== selected packages ==="
           grep -E '^CONFIG_PACKAGE_(kmod-fwx|fwxd|libfwx_common|nlbwmon|luci-app-nlbwmon)=' .config || true
