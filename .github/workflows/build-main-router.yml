@@ -49,8 +49,9 @@ jobs:
         run: |
           cd source
           mkdir -p files
-          cp -a ../fork/main-router/files/. files/ 2>/dev/null || true
           cp -a ../fork/files/. files/ 2>/dev/null || true
+          # 主路由专用文件最后覆盖，防止通用 overlay 把 v6whitelist/custom_feature 冲掉
+          cp -a ../fork/main-router/files/. files/ 2>/dev/null || true
           find files -type f | head -30
 
       - name: Install feeds and build
