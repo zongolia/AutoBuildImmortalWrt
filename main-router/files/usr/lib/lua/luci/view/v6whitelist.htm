@@ -1,0 +1,67 @@
+<%+header%>
+<%
+local base = luci.dispatcher.build_url("admin", "network", "v6whitelist")
+%>
+<h2><%=_("IPv6 终端白名单")%></h2>
+<p class="cbi-section-descr">
+	<%=_("从 DHCP 租约里选择某个 IPv4 终端，放行该终端 MAC 获取 IPv6；白名单为空时不启用过滤。")%>
+</p>
+
+<div class="cbi-section">
+	<table class="cbi-section-table" id="v6-table">
+		<tr><th><%=_("选择")%></th><th><%=_("主机名")%></th><th><%=_("IPv4")%></th><th>MAC</th><th><%=_("状态")%></th></tr>
+	</table>
+	<p><button class="btn" id="v6-save"><%=_("保存并应用")%></button></p>
+	<pre id="v6-out" style="white-space:pre-wrap;min-height:2em"></pre>
+</div>
+
+<script type="text/javascript">
+(function() {
+	var baseUrl = '/cgi-bin/luci/<%=base%>';
+	var table = document.getElementById('v6-table');
+	var out = document.getElementById('v6-out');
+	var initial = {};
+
+	function rows(data, allowed) {
+		table.innerHTML = '<tr><th>选择</th><th>主机名</th><th>IPv4</th><th>MAC</th><th>状态</th></tr>';
+		data.forEach(function(x) {
+			var tr = document.createElement('tr');
+			var cb = document.createElement('input');
+			cb.type = 'checkbox'; cb.value = x.mac;
+			cb.checked = allowed.indexOf(x.mac) >= 0;
+			initial[x.mac] = cb.checked;
+			[cb, x.hostname || 'unknown', x.ip, x.mac, cb.checked ? '已放行' : '未放行'].forEach(function(v) {
+				var td = document.createElement('td');
+				if (v instanceof HTMLInputElement) td.appendChild(v); else td.textContent = v;
+				tr.appendChild(td);
+			});
+			table.appendChild(tr);
+		});
+	}
+
+	function load() {
+		Promise.all([
+			fetch(baseUrl + '/leases').then(function(r) { return r.json(); }),
+			fetch(baseUrl + '/status').then(function(r) { return r.json(); })
+		]).then(function(a) {
+			var allowed = (a[1].macs || '').trim().split(/\s+/).filter(Boolean);
+			rows(a[0], allowed);
+			out.textContent = '接口: ' + a[1].lan_ifname + '  启用: ' + a[1].enabled;
+		}).catch(function(e) { out.textContent = '读取失败: ' + e; });
+	}
+
+	document.getElementById('v6-save').onclick = function() {
+		var checks = Array.prototype.slice.call(table.querySelectorAll('input[type=checkbox]'));
+		var jobs = checks.filter(function(cb) { return cb.checked !== initial[cb.value]; }).map(function(cb) {
+			var fd = new FormData();
+			fd.append('mac', cb.value);
+			fd.append('action', cb.checked ? 'add' : 'remove');
+			return fetch(baseUrl + '/toggle', { method: 'POST', body: fd }).then(function(r) { return r.json(); });
+		});
+		Promise.all(jobs).then(function() { load(); }).catch(function(e) { out.textContent = '保存失败: ' + e; });
+	};
+
+	load();
+})();
+</script>
+<%+footer%>

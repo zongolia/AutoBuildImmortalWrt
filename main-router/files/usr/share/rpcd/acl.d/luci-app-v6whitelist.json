@@ -1,0 +1,13 @@
+{
+	"luci-app-v6whitelist": {
+		"description": "IPv6 终端白名单 (DHCP 租约勾选 MAC)",
+		"read": {
+			"uci": ["v6whitelist"],
+			"cgi-io": ["exec"]
+		},
+		"write": {
+			"uci": ["v6whitelist"],
+			"cgi-io": ["exec"]
+		}
+	}
+}

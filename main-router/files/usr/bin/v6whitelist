@@ -1,0 +1,142 @@
+#!/bin/sh
+# IPv6 终端白名单 CLI / nft 规则生成器
+# 白名单按 MAC 维护；LuCI 从 DHCP 租约把「IPv4 终端」映射到 MAC。
+# 设计要点：
+#  - 白名单为空时 fail-open（不生成规则），避免首次装机把自己锁死
+#  - 只过滤 br-lan 上的 IPv6 帧，IPv4 / ARP 完全不受影响
+#  - 前缀变化、临时 v6 地址都不影响判定，因为只看二层 MAC
+
+CFG=/etc/config/v6whitelist
+NFT_FILE=${V6WHITELIST_NFT_FILE:-/etc/nftables.v6whitelist.nft}
+LAN_IF="$(uci -q get v6whitelist.@global[0].lan_ifname || echo br-lan)"
+ENABLED="$(uci -q get v6whitelist.@global[0].enabled || echo 1)"
+
+usage() {
+    cat <<EOF
+用法:
+  v6whitelist --leases-json      # 输出 DHCP 租约 JSON（供 LuCI 勾选）
+  v6whitelist --list             # 列出已放行 MAC
+  v6whitelist --add MAC [备注]   # 放行某终端
+  v6whitelist --remove MAC       # 取消放行
+  v6whitelist --apply            # 重新生成并加载 nft 规则
+  v6whitelist --status           # 查看规则状态
+EOF
+}
+
+valid_mac() {
+    echo "$1" | grep -Eiq '^([0-9a-f]{2}:){5}[0-9a-f]{2}$'
+}
+
+leases_json() {
+    # /tmp/dhcp.leases: lease_time mac ip hostname clientid
+    printf '['
+    first=1
+    if [ -f /tmp/dhcp.leases ]; then
+        while read -r _ mac ip host _; do
+            valid_mac "$mac" || continue
+            [ "$first" = 1 ] || printf ','
+            first=0
+            printf '{"mac":"%s","ip":"%s","hostname":"%s"}' "$mac" "$ip" "${host:-unknown}"
+        done < /tmp/dhcp.leases
+    fi
+    printf ']'
+}
+
+list_macs() {
+    uci -q get v6whitelist.@global[0].allowed_mac 2>/dev/null | sed 's/^list allowed_mac //'
+}
+
+add_mac() {
+    mac="$1"; note="$2"
+    valid_mac "$mac" || { echo "MAC 格式错误: $mac" >&2; return 1; }
+    for m in $(list_macs); do
+        [ "$m" = "$mac" ] && { echo "已存在: $mac"; return 0; }
+    done
+    uci -q add_list v6whitelist.@global[0].allowed_mac="$mac" || uci add_list v6whitelist.@global[0].allowed_mac="$mac"
+    [ -n "$note" ] && uci set v6whitelist.@global[0].note_$(echo "$mac" | tr ':' '_')="$note"
+    uci commit v6whitelist
+    apply_rules
+}
+
+remove_mac() {
+    mac="$1"
+    valid_mac "$mac" || { echo "MAC 格式错误: $mac" >&2; return 1; }
+    uci -q del_list v6whitelist.@global[0].allowed_mac="$mac"
+    uci commit v6whitelist
+    apply_rules
+}
+
+apply_rules() {
+    macs=$(list_macs | tr '\n' ' ' | sed 's/ $//')
+    if [ "$ENABLED" != 1 ]; then
+        flush_rules
+        echo "v6whitelist: disabled, 规则已卸载"
+        return 0
+    fi
+    if [ -z "$macs" ]; then
+        flush_rules
+        echo "⚠️ 白名单为空：v6whitelist fail-open（当前允许所有 IPv6）" >&2
+        return 0
+    fi
+    elems=""
+    for m in $macs; do
+        valid_mac "$m" || continue
+        elems="$elems $m,"
+    done
+    elems=$(echo "$elems" | sed 's/,$//')
+    if ! cat > "$NFT_FILE" <<EOF
+# 由 v6whitelist 自动生成，勿手工编辑
+table bridge v6whitelist {
+    set allowed_macs {
+        type ether_addr
+        elements = { $elems }
+    }
+    chain forward {
+        type filter hook forward priority filter; policy accept;
+        iifname "$LAN_IF" ether saddr != @allowed_macs meta nfproto ipv6 drop
+        oifname "$LAN_IF" ether daddr != @allowed_macs meta nfproto ipv6 drop
+    }
+}
+EOF
+    then
+        echo "❌ 无法写入 $NFT_FILE" >&2
+        return 1
+    fi
+    if command -v nft >/dev/null 2>&1; then
+        if nft -c -f "$NFT_FILE" >/dev/null 2>&1; then
+            nft delete table bridge v6whitelist 2>/dev/null || true
+            nft -f "$NFT_FILE"
+            echo "✅ v6whitelist 规则已加载 ($LAN_IF, $(echo $macs | wc -w) 个 MAC)"
+        else
+            echo "❌ nft 规则校验失败，保留旧规则" >&2
+            nft -c -f "$NFT_FILE" >&2
+            return 1
+        fi
+    else
+        echo "⚠️ nft 不存在，规则已写入 $NFT_FILE 但未加载" >&2
+    fi
+}
+
+flush_rules() {
+    rm -f "$NFT_FILE"
+    command -v nft >/dev/null 2>&1 && nft delete table bridge v6whitelist 2>/dev/null || true
+}
+
+status() {
+    echo "启用: $ENABLED  接口: $LAN_IF"
+    echo "白名单 MAC:"
+    list_macs
+    if command -v nft >/dev/null 2>&1; then
+        nft list table bridge v6whitelist 2>/dev/null || echo "（规则未加载）"
+    fi
+}
+
+case "$1" in
+    --leases-json) leases_json ;;
+    --list) list_macs ;;
+    --add) add_mac "$2" "$3" ;;
+    --remove) remove_mac "$2" ;;
+    --apply) apply_rules ;;
+    --status) status ;;
+    *) usage ;;
+esac

@@ -1,0 +1,11 @@
+# 追加到 x86-64/imm25.config 之后（主路由版专用）
+# fwx 应用识别三件套：内核模块 + 公共库 + 用户态 daemon+CLI+rpcd ACL
+CONFIG_PACKAGE_kmod-fwx=y
+CONFIG_PACKAGE_libfwx_common=y
+CONFIG_PACKAGE_fwxd=y
+
+# 流量统计（分终端/协议；MaoFan 的实时速率另算）
+CONFIG_PACKAGE_nlbwmon=y
+CONFIG_PACKAGE_luci-app-nlbwmon=y
+
+# IPv6 白名单插件由 workflow 把 files/ 覆盖进源码树，不需要 config 符号

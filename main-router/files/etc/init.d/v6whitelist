@@ -1,0 +1,15 @@
+#!/bin/sh /etc/rc.common
+START=95
+STOP=10
+
+start() {
+	/usr/bin/v6whitelist --apply
+}
+
+stop() {
+	command -v nft >/dev/null 2>&1 && nft delete table bridge v6whitelist 2>/dev/null || true
+}
+
+boot() {
+	start
+}

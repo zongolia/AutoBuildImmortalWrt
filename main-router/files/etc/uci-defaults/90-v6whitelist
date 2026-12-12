@@ -1,0 +1,4 @@
+#!/bin/sh
+# 首次开机：默认 fail-open（白名单空=不启用过滤），等用户在 LuCI 勾选终端后再收紧。
+# 若要把某终端预先放行，装机前在 files/etc/config/v6whitelist 里写 list allowed_mac。
+exit 0

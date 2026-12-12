@@ -1,0 +1,5 @@
+config v6whitelist 'global'
+	option enabled '1'
+	option lan_ifname 'br-lan'
+	# 从 LuCI 勾选 IPv4 终端后写入真实 MAC，例如：
+	# list allowed_mac 'bc:24:11:ec:34:84'

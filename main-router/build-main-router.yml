@@ -1,0 +1,78 @@
+name: Build Main-Router 25.12 (fanchmwrt source + fwxd)
+
+# 主路由专用：从 fanchmwrt 源码整机构建（kmod-fwx 与内核同树，避免 vermagic 不匹配）
+# 旁路由继续用 build-x86-64-25.12.x.yml + ImageBuilder，本 workflow 不得混入旁路由镜像。
+
+on:
+  workflow_dispatch:
+    inputs:
+      fanchmwrt_ref:
+        description: "fanchmwrt 源码分支/tag"
+        required: false
+        default: "fanchmwrt-25.12.6"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout our fork (config + files overlays)
+        uses: actions/checkout@v6
+        with:
+          path: fork
+
+      - name: Clone fanchmwrt source
+        run: |
+          git clone --depth 1 --branch "${{ inputs.fanchmwrt_ref }}" \
+            https://github.com/fanchmwrt/fanchmwrt.git source
+
+      - name: Prepare config (imm25 baseline + main-router additions)
+        run: |
+          cd source
+          cat ../fork/x86-64/imm25.config > .config
+          cat ../fork/main-router/main-router.config.append >> .config
+          make defconfig
+          echo "=== selected packages ==="
+          grep -E '^CONFIG_PACKAGE_(kmod-fwx|fwxd|libfwx_common|nlbwmon|luci-app-nlbwmon)=' .config || true
+
+      - name: Patch fwxd deps for current feeds
+        run: |
+          cd source
+          # 25.12 feed 里 libmosquitto 拆成 -nossl / -ssl；原 Makefile 依赖名会解析失败
+          sed -i 's/+libmosquitto /+libmosquitto-nossl /' package/fcm/fwxd/Makefile
+          grep -n 'DEPENDS:=' package/fcm/fwxd/Makefile
+
+      - name: Overlay our files (IPv6 whitelist + BBR sysctl + lansetup etc.)
+        run: |
+          cd source
+          mkdir -p files
+          cp -a ../fork/main-router/files/. files/ 2>/dev/null || true
+          cp -a ../fork/files/. files/ 2>/dev/null || true
+          find files -type f | head -30
+
+      - name: Install feeds and build
+        run: |
+          cd source
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          make -j$(nproc) || make -j1 V=s
+
+      - name: Stage firmware assets
+        run: |
+          mkdir -p ${{ github.workspace }}/release-assets
+          cp source/bin/targets/x86/64/*squashfs-combined-efi.img.gz \
+             ${{ github.workspace }}/release-assets/ 2>/dev/null || true
+          ls -lh ${{ github.workspace }}/release-assets/
+
+      - name: Release main-router image
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: Firmware-x86-64-Main
+          body: |
+            主路由版：fanchmwrt 源码树 + fwxd 应用识别 + 自建特征库 + IPv6 白名单插件。
+            旁路由请继续使用 Autobuild-x86-64 / Custom-Installer-x86_64-ISO。
+          files: ${{ github.workspace }}/release-assets/*.img.gz
+          token: ${{ secrets.GITHUB_TOKEN }}

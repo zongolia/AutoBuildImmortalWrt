@@ -1,0 +1,4 @@
+#!/bin/sh
+# DHCP 租约变化后刷新白名单规则（Android 随机 MAC 需用户在 LuCI 里重新勾选）
+[ "$ACTION" = "add" ] || [ "$ACTION" = "update" ] || [ "$ACTION" = "remove" ] || exit 0
+/usr/bin/v6whitelist --apply >/dev/null 2>&1
