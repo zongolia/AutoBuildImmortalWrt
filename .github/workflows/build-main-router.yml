@@ -54,8 +54,14 @@ jobs:
           # 让 ccache 生效：OpenWrt 只认 CONFIG_CCACHE
           echo "CONFIG_CCACHE=y" >> .config
           make defconfig
+          echo "=== guard: 全量构建开关必须关闭 ==="
+          for k in CONFIG_ALL CONFIG_ALL_KMODS CONFIG_ALL_NONSHARED; do
+            if grep -q "^$k=y" .config; then echo "FATAL: $k 仍被打开，会触发全量编译"; exit 1; fi
+          done
           echo "=== selected packages ==="
-          grep -E '^CONFIG_PACKAGE_(kmod-fwx|fwxd|libfwx_common|nlbwmon|luci-app-nlbwmon)=' .config || true
+          grep -E '^CONFIG_PACKAGE_(kmod-fwx|fwxd|libfwx_common|nlbwmon|luci-app-nlbwmon|luci-base|dnsmasq-full)=' .config || true
+          echo "=== package count ==="
+          grep -c '^CONFIG_PACKAGE_[A-Za-z0-9_.+-]*=y$' .config
 
       - name: Patch fwxd deps for current feeds
         run: |
