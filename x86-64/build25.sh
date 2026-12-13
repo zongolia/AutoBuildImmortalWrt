@@ -137,6 +137,20 @@ PACKAGES="$PACKAGES luci-app-netspeedtest luci-i18n-netspeedtest-zh-cn"
 # 按设备指定网关/DNS 的图形界面 (huladabang/luci-app-device-gateway: 表格化"哪台设备走哪个网关"))
 # 注意: 该插件只有 IPK, 25.12 无法直装, 故以源码包形式随固件编译
 PACKAGES="$PACKAGES luci-app-device-gateway"
+# 按设备限速/流量监测/断网控制 (nightcodex7/luci-app-client-manager)
+# 提供: 单设备上下行限速(nft limit rate)、实时流量(conntrack)、fw4 封禁上网、WiFi MAC 过滤
+PACKAGES="$PACKAGES luci-app-client-manager conntrack"
+
+# ============= Zongolia 定制: luci-app-client-manager 源码拉取 =============
+if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-client-manager"; then
+    echo "✅ 正在拉取 luci-app-client-manager 源码..."
+    rm -rf package/luci-app-client-manager
+    git clone --depth 1 https://github.com/nightcodex7/luci-app-client-manager.git \
+        package/luci-app-client-manager >/dev/null 2>&1 \
+      || git clone --depth 1 https://gh-proxy.com/https://github.com/nightcodex7/luci-app-client-manager.git \
+        package/luci-app-client-manager
+    ls package/luci-app-client-manager/ | sed 's/^/  ↓ /'
+fi
 
 # ============= Zongolia 定制: luci-app-device-gateway 源码拉取 =============
 # 按设备分配固定 IPv4 + 网关 + DNS, 界面是"设备规则表", 不用手打 UCI 标签
