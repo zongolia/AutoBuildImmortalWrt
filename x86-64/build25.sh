@@ -134,6 +134,22 @@ PACKAGES="$PACKAGES iperf3"
 PACKAGES="$PACKAGES luci-app-statistics luci-i18n-statistics-zh-cn collectd collectd-mod-cpu collectd-mod-interface collectd-mod-load collectd-mod-memory collectd-mod-network collectd-mod-rrdtool collectd-mod-conntrack"
 # 外网测速 LuCI (muink/luci-app-netspeedtest: iperf3 内网 + librespeed 自建 + Ookla speedtest)
 PACKAGES="$PACKAGES luci-app-netspeedtest luci-i18n-netspeedtest-zh-cn"
+# 按设备指定网关/DNS 的图形界面 (huladabang/luci-app-device-gateway: 表格化"哪台设备走哪个网关"))
+# 注意: 该插件只有 IPK, 25.12 无法直装, 故以源码包形式随固件编译
+PACKAGES="$PACKAGES luci-app-device-gateway"
+
+# ============= Zongolia 定制: luci-app-device-gateway 源码拉取 =============
+# 按设备分配固定 IPv4 + 网关 + DNS, 界面是"设备规则表", 不用手打 UCI 标签
+if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-device-gateway"; then
+    echo "✅ 正在拉取 luci-app-device-gateway 源码..."
+    rm -rf package/luci-app-device-gateway
+    git clone --depth 1 https://github.com/huladabang/luci-app-device-gateway.git \
+        package/luci-app-device-gateway >/dev/null 2>&1 \
+      || git clone --depth 1 https://gh-proxy.com/https://github.com/huladabang/luci-app-device-gateway.git \
+        package/luci-app-device-gateway
+    # 上游把页面放在 htdocs/, 需转成 LuCI 的 htdocs 结构 (luci.mk 已识别 htdocs 目录)
+    ls package/luci-app-device-gateway/ | sed 's/^/  ↓ /'
+fi
 
 # ============= Zongolia 定制: luci-app-netspeedtest 预编译 apk (sirpdboy) =============
 # 提供: 内网 Homebox 网页测速 / 内网 iperf3 吞吐 / 外网 Ookla speedtest.net，带实时日志
