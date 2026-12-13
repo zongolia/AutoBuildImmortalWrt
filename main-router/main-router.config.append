@@ -66,3 +66,11 @@ CONFIG_PACKAGE_intel-microcode=y
 CONFIG_PACKAGE_lm-sensors=y
 
 # IPv6 白名单插件（v6whitelist）由 workflow 复制 files/ 进源码树，纯脚本，无 config 符号
+
+# 关闭 LLVM-BPF 全量源码编译（4185 文件，撞 6h 上限的元凶）
+CONFIG_BPF_TOOLCHAIN_NONE=y
+# CONFIG_BPF_TOOLCHAIN_BUILD_LLVM is not set
+# CONFIG_SDK_LLVM_BPF is not set
+# CONFIG_PACKAGE_kmod-bpf-test is not set
+# CONFIG_PACKAGE_kmod-sched-bpf is not set
+# CONFIG_PACKAGE_libbpf is not set
