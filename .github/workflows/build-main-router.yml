@@ -17,18 +17,25 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 240
+    timeout-minutes: 350
     steps:
       - name: Checkout our fork (config + files overlays)
         uses: actions/checkout@v6
         with:
           path: fork
 
+      # 配置指纹：只有 config/Makefile 内容变化才换缓存键，避免改注释/文档就重编整条工具链
+      - name: Compute config fingerprint
+        id: cfg
+        run: |
+          H=$(sha256sum fork/x86-64/imm25.config fork/main-router/main-router.config.append fork/.github/workflows/build-main-router.yml 2>/dev/null | sha256sum | cut -c1-16)
+          echo "fp=$H" >> $GITHUB_OUTPUT
+
       - name: Enable ccache on the runner
         uses: actions/cache@v4
         with:
           path: ~/.ccache
-          key: ccache-main-${{ github.sha }}
+          key: ccache-main-${{ steps.cfg.outputs.fp }}
           restore-keys: |
             ccache-main-
 
