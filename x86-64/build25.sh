@@ -123,6 +123,36 @@ PACKAGES="$PACKAGES vlmcsd"
 # python3 运行环境 (跑自动化脚本/探测用)
 PACKAGES="$PACKAGES python3 python3-pip"
 
+# ============= Zongolia 定制: 主路由能力套件 =============
+# 分终端/协议流量统计 (nlbwmon: netlink 计费，按 MAC 归属，不怕 IP 变动)
+PACKAGES="$PACKAGES nlbwmon luci-app-nlbwmon luci-i18n-nlbwmon-zh-cn"
+# 智能队列限速/缓冲区优化 (sqm: 单终端/接口限速、控 bufferbloat)
+PACKAGES="$PACKAGES sqm-scripts luci-app-sqm luci-i18n-sqm-zh-cn"
+# 吞吐测速内核 (iperf3 server，供 luci-app-netspeedtest 内网测速调用)
+PACKAGES="$PACKAGES iperf3"
+# 系统监控/统计图表 (collectd + rrdtool: CPU/内存/流量/负载历史曲线)
+PACKAGES="$PACKAGES luci-app-statistics luci-i18n-statistics-zh-cn collectd collectd-mod-cpu collectd-mod-interface collectd-mod-load collectd-mod-memory collectd-mod-network collectd-mod-rrdtool collectd-mod-conntrack"
+# 外网测速 LuCI (muink/luci-app-netspeedtest: iperf3 内网 + librespeed 自建 + Ookla speedtest)
+PACKAGES="$PACKAGES luci-app-netspeedtest luci-i18n-netspeedtest-zh-cn"
+
+# ============= Zongolia 定制: luci-app-netspeedtest 预编译 apk (sirpdboy) =============
+# 提供: 内网 Homebox 网页测速 / 内网 iperf3 吞吐 / 外网 Ookla speedtest.net，带实时日志
+if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-netspeedtest"; then
+    echo "✅ 正在下载 netspeedtest apk 套装..."
+    NS_URL=$(curl -s https://api.github.com/repos/sirpdboy/netspeedtest/releases/latest \
+      | grep -o "https://[^\"]*SNAPSHOT-x86_64.tar.gz" | head -n1)
+    if [ -n "$NS_URL" ]; then
+        wget -qO /tmp/nspeed.tgz "$NS_URL"
+        tar xzf /tmp/nspeed.tgz -C /tmp
+        find /tmp/packages_ci -name "*.apk" -exec cp {} /home/build/immortalwrt/packages/ \;
+        echo "✅ netspeedtest apk 已加入 packages/:"
+        ls /home/build/immortalwrt/packages/ | grep -E "netspeedtest|speedtest|homebox" | sed 's/^/  ↓ /'
+    else
+        echo "⚠️ 未找到 netspeedtest SNAPSHOT 下载地址, 跳过"
+    fi
+    rm -rf /tmp/nspeed.tgz /tmp/packages_ci
+fi
+
 # ============= Zongolia 定制: kucat 主题 (sirpdboy SNAPSHOT 预编译 apk) =============
 if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-theme-kucat"; then
     echo "✅ 正在下载 kucat 主题 apk..."
