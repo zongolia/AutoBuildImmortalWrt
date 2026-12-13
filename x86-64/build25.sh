@@ -88,8 +88,18 @@ if echo "$PACKAGES" | grep -q "luci-app-openclash"; then
       | grep "browser_download_url.*apk" \
       | head -n1 \
       | cut -d '"' -f 4)
-    echo "OpenClash latest apk: $URL"
-    wget "$URL" -P /home/build/immortalwrt/packages/
+    echo "OpenClash latest apk: ${URL:-<查询失败,改用原始源包>}"
+    if [ -n "$URL" ]; then
+        wget -q "$URL" -P /home/build/immortalwrt/packages/ || echo "⚠️ OpenClash apk 下载失败, 使用源内版本"
+    else
+        echo "⚠️ GitHub API 查询失败(限流), OpenClash 使用 immortalwrt 源内版本"
+    fi
+    # 关键: 检查 clash core 是否真的下到了, 没有就报警(否则 OpenClash 装了也跑不起来)
+    if [ -s files/etc/openclash/core/clash_meta ]; then
+        echo "✅ clash_meta core $(du -h files/etc/openclash/core/clash_meta | cut -f1)"
+    else
+        echo "❌❌ clash_meta core 缺失! OpenClash 将无法启动"
+    fi
 else
     echo "⚪️ 未选择 luci-app-openclash"
 fi
@@ -154,15 +164,36 @@ fi
 
 # ============= Zongolia 定制: luci-app-device-gateway 源码拉取 =============
 # 按设备分配固定 IPv4 + 网关 + DNS, 界面是"设备规则表", 不用手打 UCI 标签
+# 这是源码包, 由编译过程自动产出 apk, 不依赖 GitHub API, 不会因限流失败
 if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-device-gateway"; then
     echo "✅ 正在拉取 luci-app-device-gateway 源码..."
     rm -rf package/luci-app-device-gateway
-    git clone --depth 1 https://github.com/huladabang/luci-app-device-gateway.git \
+    if git clone --depth 1 https://github.com/huladabang/luci-app-device-gateway.git \
         package/luci-app-device-gateway >/dev/null 2>&1 \
       || git clone --depth 1 https://gh-proxy.com/https://github.com/huladabang/luci-app-device-gateway.git \
-        package/luci-app-device-gateway
-    # 上游把页面放在 htdocs/, 需转成 LuCI 的 htdocs 结构 (luci.mk 已识别 htdocs 目录)
-    ls package/luci-app-device-gateway/ | sed 's/^/  ↓ /'
+        package/luci-app-device-gateway >/dev/null 2>&1; then
+        ls package/luci-app-device-gateway/ | sed 's/^/  ↓ /'
+    else
+        # 拉不到源码必须从 PACKAGES 删掉, 否则 image 阶段报 no such package 整版失败
+        echo "❌ device-gateway 源码拉取失败, 从包列表移除"
+        PACKAGES=$(echo "$PACKAGES" | sed 's/ *luci-app-device-gateway//g')
+    fi
+fi
+
+# ============= Zongolia 定制: luci-app-client-manager 源码拉取 =============
+# 按设备限速/实时流量/断网控制, 同样是源码包
+if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-client-manager"; then
+    echo "✅ 正在拉取 luci-app-client-manager 源码..."
+    rm -rf package/luci-app-client-manager
+    if git clone --depth 1 https://github.com/nightcodex7/luci-app-client-manager.git \
+        package/luci-app-client-manager >/dev/null 2>&1 \
+      || git clone --depth 1 https://gh-proxy.com/https://github.com/nightcodex7/luci-app-client-manager.git \
+        package/luci-app-client-manager >/dev/null 2>&1; then
+        ls package/luci-app-client-manager/ | sed 's/^/  ↓ /'
+    else
+        echo "❌ client-manager 源码拉取失败, 从包列表移除"
+        PACKAGES=$(echo "$PACKAGES" | sed 's/ *luci-app-client-manager//g')
+    fi
 fi
 
 # ============= Zongolia 定制: luci-app-netspeedtest 预编译 apk (sirpdboy) =============
@@ -171,14 +202,14 @@ if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-netspeedtest"; then
     echo "✅ 正在下载 netspeedtest apk 套装..."
     NS_URL=$(curl -s https://api.github.com/repos/sirpdboy/netspeedtest/releases/latest \
       | grep -o "https://[^\"]*SNAPSHOT-x86_64.tar.gz" | head -n1)
-    if [ -n "$NS_URL" ]; then
-        wget -qO /tmp/nspeed.tgz "$NS_URL"
+    if [ -n "$NS_URL" ] && wget -qO /tmp/nspeed.tgz "$NS_URL"; then
         tar xzf /tmp/nspeed.tgz -C /tmp
         find /tmp/packages_ci -name "*.apk" -exec cp {} /home/build/immortalwrt/packages/ \;
         echo "✅ netspeedtest apk 已加入 packages/:"
         ls /home/build/immortalwrt/packages/ | grep -E "netspeedtest|speedtest|homebox" | sed 's/^/  ↓ /'
     else
-        echo "⚠️ 未找到 netspeedtest SNAPSHOT 下载地址, 跳过"
+        echo "❌ netspeedtest 下载失败(GitHub API 限流?), 从包列表移除"
+        PACKAGES=$(echo "$PACKAGES" | sed 's/ *luci-app-netspeedtest//g; s/ *luci-i18n-netspeedtest-zh-cn//g')
     fi
     rm -rf /tmp/nspeed.tgz /tmp/packages_ci
 fi
@@ -188,14 +219,15 @@ if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-theme-kucat"; then
     echo "✅ 正在下载 kucat 主题 apk..."
     KUCAT_URL=$(curl -s https://api.github.com/repos/sirpdboy/luci-theme-kucat/releases/latest \
       | grep -o "https://[^\"]*SNAPSHOT-x86_64.tar.gz" | head -n1)
-    if [ -n "$KUCAT_URL" ]; then
-        wget -qO /tmp/kucat.tgz "$KUCAT_URL"
+    if [ -n "$KUCAT_URL" ] && wget -qO /tmp/kucat.tgz "$KUCAT_URL"; then
         tar xzf /tmp/kucat.tgz -C /tmp
         find /tmp/packages_ci -name "*.apk" -exec cp {} /home/build/immortalwrt/packages/ \;
         echo "✅ kucat apk 已加入 packages/"
     else
-        echo "⚠️ 未找到 kucat SNAPSHOT 下载地址, 跳过"
+        echo "❌ kucat 下载失败(GitHub API 限流?), 从包列表移除"
+        PACKAGES=$(echo "$PACKAGES" | sed 's/ *luci-theme-kucat//g')
     fi
+    rm -rf /tmp/kucat.tgz /tmp/packages_ci
 fi
 
 # ============= Zongolia 定制: honk (kenzok8/openwrt-honk 稳定通道 apk, 需内核6.12) =============
@@ -203,13 +235,18 @@ if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-honk"; then
     echo "✅ 正在下载 honk 一体包 apk..."
     REL_JSON=$(curl -s https://api.github.com/repos/kenzok8/openwrt-honk/releases/latest \
       | grep -o "https://[^\"]*\(honk\|luci-app-honk\)-[^\"]*x86_64.apk" | sort -u)
+    HONK_OK=0
     for u in $REL_JSON; do
-        wget -q "$u" -P /home/build/immortalwrt/packages/ && echo "  ↓ $(basename $u)"
+        wget -q "$u" -P /home/build/immortalwrt/packages/ && HONK_OK=1 && echo "  ↓ $(basename $u)"
     done
     # apk 索引按文件名解析包名, 去掉 -x86_64 后缀避免 "package mentioned in index not found"
     for f in /home/build/immortalwrt/packages/*x86_64.apk; do
         [ -e "$f" ] && mv "$f" "${f/-x86_64.apk/.apk}" && echo "  重命名: $(basename ${f/-x86_64.apk/.apk})"
     done
+    if [ "$HONK_OK" = "0" ]; then
+        echo "❌ honk 下载失败(GitHub API 限流?), 从包列表移除"
+        PACKAGES=$(echo "$PACKAGES" | sed 's/ *luci-app-honk//g')
+    fi
 fi
 
 # ============= Zongolia 定制: kmod-tcp-bbr（长期硬性要求，每版必带）=============
@@ -221,10 +258,14 @@ if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-run"; then
     echo "✅ 正在下载 luci-app-run apk..."
     RUN_URL=$(curl -s https://api.github.com/repos/wukongdaily/luci-app-run/releases/latest \
       | grep -o "https://[^\"]*luci-app-run-[0-9.]*-r[0-9]*\.apk" | head -n1)
-    if [ -n "$RUN_URL" ]; then
-        wget -q "$RUN_URL" -P /home/build/immortalwrt/packages/ && echo "  ↓ $(basename $RUN_URL)"
+    # 前面 extra-packages 若已 cp 到 packages/ 就直接用, 不再依赖 API
+    if ls /home/build/immortalwrt/packages/luci-app-run-*.apk >/dev/null 2>&1; then
+        echo "✅ luci-app-run 已由 extra-packages 提供: $(ls /home/build/immortalwrt/packages/luci-app-run-*.apk)"
+    elif [ -n "$RUN_URL" ] && wget -q "$RUN_URL" -P /home/build/immortalwrt/packages/; then
+        echo "  ↓ $(basename $RUN_URL)"
     else
-        echo "⚠️ 未找到 luci-app-run apk 下载地址, 跳过"
+        echo "❌ luci-app-run 不可得, 从包列表移除"
+        PACKAGES=$(echo "$PACKAGES" | sed 's/ *luci-app-run//g')
     fi
 fi
 
