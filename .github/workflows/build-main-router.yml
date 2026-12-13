@@ -58,6 +58,9 @@ jobs:
           for k in CONFIG_ALL CONFIG_ALL_KMODS CONFIG_ALL_NONSHARED; do
             if grep -q "^$k=y" .config; then echo "FATAL: $k 仍被打开，会触发全量编译"; exit 1; fi
           done
+          # LLVM-BPF 工具链 4185 文件，构建耗时撞 6h 上限，必须走 NONE
+          if grep -q '^CONFIG_BPF_TOOLCHAIN_BUILD_LLVM=y' .config; then echo "FATAL: BPF_TOOLCHAIN_BUILD_LLVM 未关闭"; exit 1; fi
+          if ! grep -q '^CONFIG_BPF_TOOLCHAIN_NONE=y' .config; then echo "FATAL: BPF_TOOLCHAIN_NONE 未选中"; exit 1; fi
           echo "=== selected packages ==="
           grep -E '^CONFIG_PACKAGE_(kmod-fwx|fwxd|libfwx_common|nlbwmon|luci-app-nlbwmon|luci-base|dnsmasq-full)=' .config || true
           echo "=== package count ==="
