@@ -145,56 +145,34 @@ PACKAGES="$PACKAGES luci-app-statistics luci-i18n-statistics-zh-cn collectd coll
 # 外网测速 LuCI (muink/luci-app-netspeedtest: iperf3 内网 + librespeed 自建 + Ookla speedtest)
 PACKAGES="$PACKAGES luci-app-netspeedtest luci-i18n-netspeedtest-zh-cn"
 # 按设备指定网关/DNS 的图形界面 (huladabang/luci-app-device-gateway: 表格化"哪台设备走哪个网关"))
-# 注意: 该插件只有 IPK, 25.12 无法直装, 故以源码包形式随固件编译
-PACKAGES="$PACKAGES luci-app-device-gateway"
-# 按设备限速/流量监测/断网控制 (nightcodex7/luci-app-client-manager)
-# 提供: 单设备上下行限速(nft limit rate)、实时流量(conntrack)、fw4 封禁上网、WiFi MAC 过滤
-PACKAGES="$PACKAGES luci-app-client-manager conntrack"
+# 注意: 这是 ImageBuilder, 只挂载 files/ 不编译 package/ 源码!
+# 因此这两个插件不能用 "make image PACKAGES=" 安装(会报 no such package),
+# 改为把源码文件直接铺进 FILES_DIR (与 Maofan/BBR 相同的固化方式)。
+# conntrack 是官方源包, 保留在 PACKAGES 里正常安装。
+PACKAGES="$PACKAGES conntrack"
 
-# ============= Zongolia 定制: luci-app-client-manager 源码拉取 =============
-if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-client-manager"; then
-    echo "✅ 正在拉取 luci-app-client-manager 源码..."
-    rm -rf package/luci-app-client-manager
-    git clone --depth 1 https://github.com/nightcodex7/luci-app-client-manager.git \
-        package/luci-app-client-manager >/dev/null 2>&1 \
-      || git clone --depth 1 https://gh-proxy.com/https://github.com/nightcodex7/luci-app-client-manager.git \
-        package/luci-app-client-manager
-    ls package/luci-app-client-manager/ | sed 's/^/  ↓ /'
+# ============= Zongolia 定制: 拉取两个 LuCI 插件源码, 稍后铺进 FILES_DIR =============
+ZONGOLIA_PLUGINS_OK=""
+mkdir -p /tmp/zg-plugins
+if git clone --depth 1 https://github.com/huladabang/luci-app-device-gateway.git \
+      /tmp/zg-plugins/device-gateway >/dev/null 2>&1 \
+   || git clone --depth 1 https://gh-proxy.com/https://github.com/huladabang/luci-app-device-gateway.git \
+      /tmp/zg-plugins/device-gateway >/dev/null 2>&1; then
+    ZONGOLIA_PLUGINS_OK="$ZONGOLIA_PLUGINS_OK device-gateway"
+    echo "✅ device-gateway 源码已拉取"
+else
+    echo "⚠️ device-gateway 源码拉取失败, 将不固化"
 fi
-
-# ============= Zongolia 定制: luci-app-device-gateway 源码拉取 =============
-# 按设备分配固定 IPv4 + 网关 + DNS, 界面是"设备规则表", 不用手打 UCI 标签
-# 这是源码包, 由编译过程自动产出 apk, 不依赖 GitHub API, 不会因限流失败
-if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-device-gateway"; then
-    echo "✅ 正在拉取 luci-app-device-gateway 源码..."
-    rm -rf package/luci-app-device-gateway
-    if git clone --depth 1 https://github.com/huladabang/luci-app-device-gateway.git \
-        package/luci-app-device-gateway >/dev/null 2>&1 \
-      || git clone --depth 1 https://gh-proxy.com/https://github.com/huladabang/luci-app-device-gateway.git \
-        package/luci-app-device-gateway >/dev/null 2>&1; then
-        ls package/luci-app-device-gateway/ | sed 's/^/  ↓ /'
-    else
-        # 拉不到源码必须从 PACKAGES 删掉, 否则 image 阶段报 no such package 整版失败
-        echo "❌ device-gateway 源码拉取失败, 从包列表移除"
-        PACKAGES=$(echo "$PACKAGES" | sed 's/ *luci-app-device-gateway//g')
-    fi
+if git clone --depth 1 https://github.com/nightcodex7/luci-app-client-manager.git \
+      /tmp/zg-plugins/client-manager >/dev/null 2>&1 \
+   || git clone --depth 1 https://gh-proxy.com/https://github.com/nightcodex7/luci-app-client-manager.git \
+      /tmp/zg-plugins/client-manager >/dev/null 2>&1; then
+    ZONGOLIA_PLUGINS_OK="$ZONGOLIA_PLUGINS_OK client-manager"
+    echo "✅ client-manager 源码已拉取"
+else
+    echo "⚠️ client-manager 源码拉取失败, 将不固化"
 fi
-
-# ============= Zongolia 定制: luci-app-client-manager 源码拉取 =============
-# 按设备限速/实时流量/断网控制, 同样是源码包
-if echo "$PACKAGES $CUSTOM_PACKAGES" | grep -q "luci-app-client-manager"; then
-    echo "✅ 正在拉取 luci-app-client-manager 源码..."
-    rm -rf package/luci-app-client-manager
-    if git clone --depth 1 https://github.com/nightcodex7/luci-app-client-manager.git \
-        package/luci-app-client-manager >/dev/null 2>&1 \
-      || git clone --depth 1 https://gh-proxy.com/https://github.com/nightcodex7/luci-app-client-manager.git \
-        package/luci-app-client-manager >/dev/null 2>&1; then
-        ls package/luci-app-client-manager/ | sed 's/^/  ↓ /'
-    else
-        echo "❌ client-manager 源码拉取失败, 从包列表移除"
-        PACKAGES=$(echo "$PACKAGES" | sed 's/ *luci-app-client-manager//g')
-    fi
-fi
+echo "ZONGOLIA_PLUGINS_OK=$ZONGOLIA_PLUGINS_OK"
 
 # ============= Zongolia 定制: luci-app-netspeedtest 预编译 apk (sirpdboy) =============
 # 提供: 内网 Homebox 网页测速 / 内网 iperf3 吞吐 / 外网 Ookla speedtest.net，带实时日志
@@ -272,6 +250,55 @@ fi
 # ============= Zongolia 定制: 装机初始化套件 (2026-12-04 踩坑全记录) =============
 FILES_DIR="/home/build/immortalwrt/files"
 mkdir -p "$FILES_DIR/etc/uci-defaults" "$FILES_DIR/usr/share/honk/zashboard" "$FILES_DIR/etc/rc.local.d"
+
+# ============= Zongolia 定制: 把两个 LuCI 插件铺进 FILES_DIR =============
+# ImageBuilder 不编译 package/ 源码, 只能靠 files/ 直接烧进固件。
+# 目录映射: client-manager 的 root/ → /, htdocs/ → /www; device-gateway 的 tree → /
+case " $ZONGOLIA_PLUGINS_OK " in
+  *" client-manager "*)
+    CM=/tmp/zg-plugins/client-manager
+    echo "✅ 固化 client-manager 到 FILES_DIR"
+    mkdir -p "$FILES_DIR/usr/libexec/rpcd" "$FILES_DIR/usr/share/rpcd/acl.d" \
+             "$FILES_DIR/usr/share/luci/menu.d" "$FILES_DIR/etc/uci-defaults" \
+             "$FILES_DIR/www/luci-static/resources/view/clientmanager" "$FILES_DIR/tmp/clientmanager"
+    cp -f "$CM/root/usr/libexec/rpcd/luci.clientmanager" "$FILES_DIR/usr/libexec/rpcd/" 2>/dev/null
+    chmod 755 "$FILES_DIR/usr/libexec/rpcd/luci.clientmanager" 2>/dev/null
+    cp -f "$CM/root/usr/share/rpcd/acl.d/luci-app-client-manager.json" "$FILES_DIR/usr/share/rpcd/acl.d/" 2>/dev/null
+    cp -f "$CM/root/usr/share/luci/menu.d/luci-app-client-manager.json" "$FILES_DIR/usr/share/luci/menu.d/" 2>/dev/null
+    cp -f "$CM/root/etc/uci-defaults/luci-app-client-manager" "$FILES_DIR/etc/uci-defaults/" 2>/dev/null
+    chmod 755 "$FILES_DIR/etc/uci-defaults/luci-app-client-manager" 2>/dev/null
+    cp -f "$CM"/htdocs/luci-static/resources/view/clientmanager/*.js "$FILES_DIR/www/luci-static/resources/view/clientmanager/" 2>/dev/null
+    chmod 644 "$FILES_DIR"/www/luci-static/resources/view/clientmanager/*.js 2>/dev/null
+    ;;
+esac
+case " $ZONGOLIA_PLUGINS_OK " in
+  *" device-gateway "*)
+    DG=/tmp/zg-plugins/device-gateway
+    echo "✅ 固化 device-gateway 到 FILES_DIR"
+    mkdir -p "$FILES_DIR/etc/init.d" "$FILES_DIR/etc/config" "$FILES_DIR/usr/libexec" \
+             "$FILES_DIR/usr/share/ucitrack" "$FILES_DIR/usr/share/rpcd/acl.d" \
+             "$FILES_DIR/usr/share/luci/menu.d" "$FILES_DIR/www/luci-static/resources/view/device-gateway"
+    cp -f "$DG/root/etc/init.d/device-gateway" "$FILES_DIR/etc/init.d/" 2>/dev/null
+    chmod 755 "$FILES_DIR/etc/init.d/device-gateway" 2>/dev/null
+    cp -f "$DG/root/etc/config/device-gateway" "$FILES_DIR/etc/config/" 2>/dev/null
+    cp -f "$DG/root/usr/libexec/device-gateway-sync" "$FILES_DIR/usr/libexec/" 2>/dev/null
+    chmod 755 "$FILES_DIR/usr/libexec/device-gateway-sync" 2>/dev/null
+    cp -f "$DG/root/usr/share/ucitrack/luci-app-device-gateway.json" "$FILES_DIR/usr/share/ucitrack/" 2>/dev/null
+    cp -f "$DG/root/usr/share/rpcd/acl.d/luci-app-device-gateway.json" "$FILES_DIR/usr/share/rpcd/acl.d/" 2>/dev/null
+    cp -f "$DG/root/usr/share/luci/menu.d/luci-app-device-gateway.json" "$FILES_DIR/usr/share/luci/menu.d/" 2>/dev/null
+    cp -f "$DG"/htdocs/luci-static/resources/view/device-gateway/rules.js "$FILES_DIR/www/luci-static/resources/view/device-gateway/" 2>/dev/null
+    chmod 644 "$FILES_DIR/www/luci-static/resources/view/device-gateway/rules.js" 2>/dev/null
+    ;;
+esac
+# rpcd/uhttpd 需在首次启动时重读新 ACL/菜单 (uci-defaults 里做)
+cat > "$FILES_DIR/etc/uci-defaults/98-zongolia-plugins-init" <<'EOS'
+#!/bin/sh
+# 重启 rpcd/uhttpd 让固化的 LuCI 插件菜单与 ACL 生效
+/etc/init.d/rpcd restart >/dev/null 2>&1
+/etc/init.d/uhttpd restart >/dev/null 2>&1
+exit 0
+EOS
+chmod 755 "$FILES_DIR/etc/uci-defaults/98-zongolia-plugins-init"
 
 # --- 1) honk 新版机制修复: include system.dae + initialized + clash api secret ---
 cat > "$FILES_DIR/etc/uci-defaults/99-zongolia-honk" <<'EOS'
