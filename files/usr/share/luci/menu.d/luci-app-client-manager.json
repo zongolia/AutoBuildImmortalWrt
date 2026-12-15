@@ -1,0 +1,51 @@
+{
+	"admin/clientmanager": {
+		"title": "客户端",
+		"order": 25,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-client-manager" ]
+		}
+	},
+	"admin/clientmanager/dashboard": {
+		"title": "概览",
+		"order": 1,
+		"action": {
+			"type": "view",
+			"path": "clientmanager/dashboard"
+		}
+	},
+	"admin/clientmanager/details": {
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "clientmanager/details"
+		}
+	},
+	"admin/clientmanager/wifi": {
+		"title": "WiFi 访问",
+		"order": 3,
+		"action": {
+			"type": "view",
+			"path": "clientmanager/wifi"
+		}
+	},
+	"admin/clientmanager/firewall": {
+		"title": "防火墙",
+		"order": 4,
+		"action": {
+			"type": "view",
+			"path": "clientmanager/firewall"
+		}
+	},
+	"admin/clientmanager/bandwidth": {
+		"title": "带宽",
+		"order": 5,
+		"action": {
+			"type": "view",
+			"path": "clientmanager/bandwidth"
+		}
+	}
+}

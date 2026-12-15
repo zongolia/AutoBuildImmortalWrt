@@ -264,10 +264,22 @@ case " $ZONGOLIA_PLUGINS_OK " in
     cp -f "$CM/root/usr/libexec/rpcd/luci.clientmanager" "$FILES_DIR/usr/libexec/rpcd/" 2>/dev/null
     chmod 755 "$FILES_DIR/usr/libexec/rpcd/luci.clientmanager" 2>/dev/null
     cp -f "$CM/root/usr/share/rpcd/acl.d/luci-app-client-manager.json" "$FILES_DIR/usr/share/rpcd/acl.d/" 2>/dev/null
-    cp -f "$CM/root/usr/share/luci/menu.d/luci-app-client-manager.json" "$FILES_DIR/usr/share/luci/menu.d/" 2>/dev/null
     cp -f "$CM/root/etc/uci-defaults/luci-app-client-manager" "$FILES_DIR/etc/uci-defaults/" 2>/dev/null
     chmod 755 "$FILES_DIR/etc/uci-defaults/luci-app-client-manager" 2>/dev/null
-    cp -f "$CM"/htdocs/luci-static/resources/view/clientmanager/*.js "$FILES_DIR/www/luci-static/resources/view/clientmanager/" 2>/dev/null
+    # JS 与 menu 文档: 若仓库已有中文汉化版(files/www/... 与 files/usr/share/luci/menu.d), 以其为准, 不用上游英文覆盖
+    if [ -f "$FILES_DIR/www/luci-static/resources/view/clientmanager/wifi.js" ] && \
+       grep -q '客户端管理\|首页\|概览' "$FILES_DIR/www/luci-static/resources/view/clientmanager/wifi.js" 2>/dev/null; then
+      echo "✅ client-manager 使用仓库中文汉化版 JS/menu (跳过上游英文)"
+      if [ -f "$FILES_DIR/usr/share/luci/menu.d/luci-app-client-manager.json" ] && \
+         grep -q '客户端' "$FILES_DIR/usr/share/luci/menu.d/luci-app-client-manager.json" 2>/dev/null; then
+        :
+      else
+        cp -f "$CM/root/usr/share/luci/menu.d/luci-app-client-manager.json" "$FILES_DIR/usr/share/luci/menu.d/" 2>/dev/null
+      fi
+    else
+      cp -f "$CM/root/usr/share/luci/menu.d/luci-app-client-manager.json" "$FILES_DIR/usr/share/luci/menu.d/" 2>/dev/null
+      cp -f "$CM"/htdocs/luci-static/resources/view/clientmanager/*.js "$FILES_DIR/www/luci-static/resources/view/clientmanager/" 2>/dev/null
+    fi
     chmod 644 "$FILES_DIR"/www/luci-static/resources/view/clientmanager/*.js 2>/dev/null
     ;;
 esac
