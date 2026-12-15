@@ -120,8 +120,15 @@ fi
 
 
 # ============= Zongolia 定制: ImmortalWrt 仓库内的直通包 =============
+# 应用过滤 (OAF/appfilter)：无 DPI 特征库时只是空壳，2026-12-15 用户要求移除
+# imm25.config 基础配置里有 kmod-oaf=m，这里显式覆盖为 not set
+# CONFIG_PACKAGE_kmod-oaf is not set
+# CONFIG_PACKAGE_appfilter is not set
+# CONFIG_PACKAGE_luci-app-appfilter is not set
+# CONFIG_PACKAGE_luci-i18n-appfilter-zh-cn is not set
+
 PACKAGES="$PACKAGES luci-app-adguardhome"
-PACKAGES="$PACKAGES luci-app-appfilter luci-i18n-appfilter-zh-cn"
+# PACKAGES="$PACKAGES luci-app-appfilter luci-i18n-appfilter-zh-cn"
 PACKAGES="$PACKAGES luci-app-upnp luci-i18n-upnp-zh-cn"
 PACKAGES="$PACKAGES luci-app-mosdns luci-i18n-mosdns-zh-cn"
 PACKAGES="$PACKAGES luci-theme-kucat"

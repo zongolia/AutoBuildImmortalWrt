@@ -2,7 +2,13 @@
 # 注意：imm25.config 里 CONFIG_ALL_KMODS / CONFIG_ALL_NONSHARED 已关闭，
 # 因此下列包必须显式列出，否则不会进镜像。
 
-# === fwx 应用识别三件套：内核模块 + 公共库 + 用户态 daemon+CLI+rpcd ACL ===
+# 应用过滤 (OAF/appfilter)：无 DPI 特征库时只是空壳，2026-12-15 用户要求移除。
+# imm25.config 基础配置里有 kmod-oaf=m，这里显式覆盖为 not set（make defconfig 后生效）。
+# CONFIG_PACKAGE_kmod-oaf is not set
+# CONFIG_PACKAGE_appfilter is not set
+# CONFIG_PACKAGE_luci-app-appfilter is not set
+
+# fwx 应用识别三件套：内核模块 + 公共库 + 用户态 daemon+CLI+rpcd ACL
 CONFIG_PACKAGE_kmod-fwx=y
 CONFIG_PACKAGE_libfwx_common=y
 CONFIG_PACKAGE_fwxd=y
