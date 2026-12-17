@@ -18,6 +18,7 @@
 		}
 	},
 	"admin/clientmanager/details": {
+		"title": "详情",
 		"order": 2,
 		"action": {
 			"type": "view",
